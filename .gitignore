@@ -1,0 +1,9 @@
+# Bara prototypen (app/) och bygget av den ligger i repot.
+# Idéer, koncept och andra anteckningar i roten stannar lokalt.
+/*
+!/.gitignore
+!/.github/
+!/app/
+
+node_modules
+dist

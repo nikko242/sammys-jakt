@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="640" viewBox="0 0 512 640">
+  <!-- Platshållare för Sammy tills riktig grafik finns -->
+  <!-- svans -->
+  <path d="M360 520 q95 -15 85 -125" stroke="#b5763c" stroke-width="32" stroke-linecap="round" fill="none"/>
+  <!-- kropp -->
+  <ellipse cx="256" cy="470" rx="125" ry="132" fill="#b5763c"/>
+  <ellipse cx="256" cy="475" rx="68" ry="98" fill="#f3dcc0"/>
+  <!-- framben -->
+  <rect x="196" y="515" width="44" height="100" rx="22" fill="#b5763c"/>
+  <rect x="272" y="515" width="44" height="100" rx="22" fill="#b5763c"/>
+  <ellipse cx="218" cy="612" rx="30" ry="18" fill="#f3dcc0"/>
+  <ellipse cx="294" cy="612" rx="30" ry="18" fill="#f3dcc0"/>
+  <!-- halsband -->
+  <path d="M170 355 q86 50 172 0 l0 24 q-86 50 -172 0 z" fill="#2a6fdb"/>
+  <circle cx="256" cy="405" r="16" fill="#f2c14e"/>
+  <!-- öron -->
+  <ellipse cx="158" cy="262" rx="36" ry="78" fill="#7a4a22" transform="rotate(20 158 262)"/>
+  <ellipse cx="354" cy="262" rx="36" ry="78" fill="#7a4a22" transform="rotate(-20 354 262)"/>
+  <!-- huvud -->
+  <circle cx="256" cy="270" r="108" fill="#b5763c"/>
+  <ellipse cx="256" cy="322" rx="62" ry="46" fill="#f3dcc0"/>
+  <!-- ögon -->
+  <circle cx="214" cy="252" r="15" fill="#222"/>
+  <circle cx="298" cy="252" r="15" fill="#222"/>
+  <circle cx="219" cy="246" r="5" fill="#fff"/>
+  <circle cx="303" cy="246" r="5" fill="#fff"/>
+  <!-- nos, mun, tunga -->
+  <ellipse cx="256" cy="304" rx="21" ry="14" fill="#222"/>
+  <ellipse cx="256" cy="352" rx="15" ry="19" fill="#e8697a"/>
+  <path d="M256 318 q0 20 -22 24 M256 318 q0 20 22 24" stroke="#222" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- tomteluva -->
+  <path d="M168 196 Q250 40 404 72 Q340 120 348 182 Z" fill="#d62828"/>
+  <rect x="158" y="168" width="200" height="40" rx="20" fill="#fff" transform="rotate(-5 258 188)"/>
+  <circle cx="406" cy="72" r="24" fill="#fff"/>
+</svg>

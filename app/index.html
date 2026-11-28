@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1f3b2d" />
+    <title>Sammys jakt</title>
+  </head>
+  <body>
+    <main id="start-screen">
+      <img src="sammy-placeholder.svg" alt="Sammy" class="hero" />
+      <h1>Sammys jakt</h1>
+      <p class="sub">AR-test</p>
+      <button id="start" class="big">Starta AR</button>
+      <p id="status"></p>
+    </main>
+
+    <div id="overlay" hidden>
+      <div class="top">
+        <span id="gps" class="pill">GPS: –</span>
+        <button id="exit" class="pill">Avsluta</button>
+      </div>
+      <div class="bottom">
+        <p id="hint" class="hint"></p>
+        <button id="move" class="pill" hidden>Flytta Sammy</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

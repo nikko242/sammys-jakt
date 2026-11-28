@@ -1,0 +1,86 @@
+:root {
+  --forest: #1f3b2d;
+  --snow: #f7f3ea;
+  --berry: #d62828;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--snow);
+  background: var(--forest);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+#start-screen {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.hero { width: 160px; height: auto; }
+h1 { margin: 0; font-size: 2.2rem; }
+.sub { margin: 0; opacity: 0.7; }
+#status { min-height: 1.5em; max-width: 32ch; }
+
+button { font: inherit; cursor: pointer; }
+
+.big {
+  margin-top: 16px;
+  padding: 18px 40px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  background: var(--berry);
+  color: white;
+}
+.big:disabled { opacity: 0.4; }
+
+/* DOM overlay i AR-läget */
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  pointer-events: none;
+}
+#overlay[hidden] { display: none; }
+#overlay button { pointer-events: auto; }
+
+.top, .bottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top { justify-content: space-between; }
+.bottom { flex-direction: column; padding-bottom: 24px; }
+
+.pill {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: white;
+  font-size: 0.95rem;
+}
+
+.hint {
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.55);
+  font-size: 1.15rem;
+  text-align: center;
+}
+.hint:empty { display: none; }
