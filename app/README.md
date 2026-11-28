@@ -25,10 +25,14 @@ Kräver *Google Play Services for AR* på telefonen. Den installeras automatiskt
 
 ## Struktur
 
-- `src/main.ts`: startskärm, overlay och GPS-visning
-- `src/ar/arSession.ts`: WebXR-session, hit-test, ringen som visar var Sammy hamnar och tryck
+- `src/main.ts`: enkel router mellan skärmarna
+- `src/screens/home.ts`: startsidan med sparade jakter
+- `src/screens/create.ts`: vuxenläget, där man går rutten och lägger ut stationer och skatten med GPS
+- `src/screens/play.ts`: jakten, med nosmätare, Sammy i AR vid varje station, utmaningskort, skatten och diplom
+- `src/ar/arSession.ts`: WebXR-session, hit-test och automatisk placering av Sammy
 - `src/ar/sammy.ts`: Sammy som billboard (pappfigur) med pop, andning och hopp
-- `src/speech.ts`: platshållarröst (talsyntes, sv-SE)
+- `src/content/`: teman, skattyper och utmaningsbiblioteket
+- `src/geo.ts`, `src/audio.ts`, `src/speech.ts`, `src/storage.ts`: GPS och kompass, syntetiska skall, talsyntes, samt localStorage och IndexedDB
 - `public/sammy-placeholder.svg`: tillfällig Sammy-grafik
 
 ## Publicering

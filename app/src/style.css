@@ -1,7 +1,11 @@
 :root {
   --forest: #1f3b2d;
+  --forest-2: #2b4f3c;
   --snow: #f7f3ea;
   --berry: #d62828;
+  --gold: #f2c14e;
+  --ok: #2a9d8f;
+  --shade: rgb(0 0 0 / 0.55);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--snow);
   background: var(--forest);
@@ -11,42 +15,255 @@
 
 html, body {
   margin: 0;
-  height: 100%;
+  min-height: 100%;
   overscroll-behavior: none;
+  background: var(--forest);
 }
 
-#start-screen {
-  min-height: 100%;
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+h1 { margin: 0; font-size: 2rem; }
+h2 { margin: 8px 0 0; font-size: 1.3rem; }
+p { margin: 0; }
+
+.screen {
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px 32px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.screen.center { align-items: center; text-align: center; }
+
+.bar {
+  width: 100%;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px 16px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.hero { width: 160px; height: auto; }
-h1 { margin: 0; font-size: 2.2rem; }
-.sub { margin: 0; opacity: 0.7; }
-#status { min-height: 1.5em; max-width: 32ch; }
-
-button { font: inherit; cursor: pointer; }
+/* Knappar */
 
 .big {
-  margin-top: 16px;
-  padding: 18px 40px;
-  font-size: 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  padding: 18px 24px;
+  font-size: 1.3rem;
   font-weight: 700;
   border: 0;
   border-radius: 999px;
   background: var(--berry);
   color: white;
+  cursor: pointer;
+}
+.big.alt { background: var(--gold); color: #3a2a00; }
+.big.ok, .ok {
+  background: var(--ok);
+  color: white;
 }
 .big:disabled { opacity: 0.4; }
 
-/* DOM overlay i AR-läget */
-#overlay {
+.ok {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.pill {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--shade);
+  color: white;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.pill.warn { background: #8a5a00; }
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--snow);
+  opacity: 0.7;
+  font-size: 1.1rem;
+}
+
+/* Sammy */
+
+.sammy-big { width: min(52vw, 220px); height: auto; }
+.bob { animation: bob 2.4s ease-in-out infinite; }
+.sniff { animation: sniff 1.1s ease-in-out infinite; transform-origin: 50% 90%; }
+.hop-loop { animation: hop 0.9s ease-in-out infinite; }
+.jump { animation: hop 0.6s ease-out 1; }
+
+@keyframes bob { 50% { transform: translateY(-8px); } }
+@keyframes sniff {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-4deg) translateY(2px); }
+  75% { transform: rotate(4deg) translateY(2px); }
+}
+@keyframes hop {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  15% { transform: translateY(0) scaleY(0.92); }
+  50% { transform: translateY(-28px) scaleY(1.04); }
+}
+
+/* Listor */
+
+.list, .stations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.list li, .stations li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--forest-2);
+  text-align: left;
+}
+.list li.empty { justify-content: center; opacity: 0.7; }
+.list-icon { font-size: 1.8rem; }
+.list-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.list-text span { opacity: 0.75; font-size: 0.9rem; }
+.warn-text { color: var(--gold); opacity: 1 !important; }
+
+/* Skapa jakt */
+
+.create h1 { margin-top: 4px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.field input, .field select {
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--snow);
+  color: #1b1b1b;
+  font-size: 1.05rem;
+}
+.help { opacity: 0.85; line-height: 1.4; }
+.status { min-height: 1.2em; color: var(--gold); }
+.create .big { align-self: center; }
+.treasure-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--forest-2);
+}
+.photo-btn { cursor: pointer; }
+.photo-preview { max-width: 100%; max-height: 220px; border-radius: 12px; }
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 0.5);
+}
+.sheet[hidden] { display: none; }
+.sheet-inner {
+  width: 100%;
+  max-height: 85dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 28px;
+  border-radius: 20px 20px 0 0;
+  background: var(--forest);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--forest-2);
+  color: var(--snow);
+  text-align: left;
+  font-size: 1.05rem;
+}
+.choice span { font-size: 1.6rem; }
+
+/* Nosmätaren */
+
+.paws { display: flex; gap: 10px; font-size: 2.2rem; }
+.paws span { opacity: 0.18; filter: grayscale(1); transition: opacity 0.4s, transform 0.4s; }
+.paws span.on { opacity: 1; filter: none; transform: scale(1.15); }
+.kid-hint { font-size: 1.4rem; font-weight: 700; min-height: 2.4em; }
+.adult {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--forest-2);
+  font-size: 0.95rem;
+  opacity: 0.9;
+}
+.arrow { display: inline-block; font-size: 1.4rem; transition: transform 0.3s; }
+
+/* Kortet med utmaningen */
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  background: rgb(31 59 45 / 0.92);
+  color: var(--snow);
+  text-align: center;
+  pointer-events: auto;
+}
+.card-icon { font-size: 4rem; line-height: 1; }
+.card-title { font-size: 1.15rem; font-weight: 700; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.answers { display: flex; gap: 12px; }
+.answers button {
+  width: 84px;
+  height: 84px;
+  border: 3px solid transparent;
+  border-radius: 20px;
+  background: var(--snow);
+  font-size: 3rem;
+}
+.answers button.wrong { opacity: 0.35; animation: shake 0.4s; }
+.answers button.right { border-color: var(--ok); transform: scale(1.1); }
+@keyframes shake {
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+.hint-photo { max-width: 100%; max-height: 35dvh; border-radius: 12px; }
+
+/* AR-overlayn */
+
+#ar-overlay {
   position: fixed;
   inset: 0;
   display: flex;
@@ -55,32 +272,44 @@ button { font: inherit; cursor: pointer; }
   padding: 16px;
   pointer-events: none;
 }
-#overlay[hidden] { display: none; }
-#overlay button { pointer-events: auto; }
-
-.top, .bottom {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.top { justify-content: space-between; }
-.bottom { flex-direction: column; padding-bottom: 24px; }
-
-.pill {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.55);
-  color: white;
-  font-size: 0.95rem;
-}
-
+#ar-overlay[hidden] { display: none; }
+#ar-overlay button { pointer-events: auto; }
+.ar-bottom { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .hint {
-  margin: 0;
+  align-self: center;
   padding: 12px 20px;
   border-radius: 16px;
-  background: rgb(0 0 0 / 0.55);
+  background: var(--shade);
   font-size: 1.15rem;
   text-align: center;
 }
 .hint:empty { display: none; }
+
+/* Hittad */
+
+.found { position: relative; overflow: hidden; }
+.big-text { font-size: 1.6rem; font-weight: 700; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  to { transform: translateY(110dvh) rotate(720deg); }
+}
+.diploma {
+  margin: 0;
+  width: 100%;
+  max-width: 420px;
+  padding: 12px;
+  border: 6px solid var(--gold);
+  border-radius: 18px;
+  background: var(--snow);
+  color: #2a2a2a;
+}
+.diploma img { width: 100%; border-radius: 10px; }
+.diploma figcaption { margin-top: 8px; line-height: 1.5; }

@@ -1,31 +1,46 @@
 import * as THREE from 'three';
 import { Sammy } from './sammy';
-import { pick, speak } from '../speech';
-
-const GREETINGS = ['Voff! Hej, jag är Sammy!', 'Voff voff! Där är du ju!'];
-const TAP_LINES = ['Voff!', 'Hihi, det kittlas!', 'Ska vi leta julklappar?', 'Voff voff!'];
 
 export type ArPhase = 'searching' | 'ready' | 'placed';
 
+/** Sammy ställs ut automatiskt när marken hittats stabilt på lagom avstånd. */
+const AUTO_PLACE_MS = 700;
+const AUTO_PLACE_MIN_M = 0.8;
+const AUTO_PLACE_MAX_M = 4;
+
 export interface ArOptions {
+  /** Rot för DOM-overlayn under AR-sessionen. */
   overlay: HTMLElement;
   sammyUrl: string;
   onPhase: (phase: ArPhase) => void;
+  onSammyTap?: () => void;
   onEnd: () => void;
 }
 
 export interface ArHandle {
   end: () => void;
-  moveSammy: () => void;
+  hop: () => void;
 }
 
 export async function isArSupported(): Promise<boolean> {
-  return !!navigator.xr && (await navigator.xr.isSessionSupported('immersive-ar'));
+  try {
+    return !!navigator.xr && (await navigator.xr.isSessionSupported('immersive-ar'));
+  } catch {
+    return false;
+  }
 }
 
+/** Måste anropas direkt från ett tryck (WebXR kräver användaraktivering). */
 export async function startAr(opts: ArOptions): Promise<ArHandle> {
   const xr = navigator.xr;
   if (!xr) throw new Error('WebXR saknas i den här webbläsaren.');
+
+  const sammyPromise = Sammy.create(opts.sammyUrl);
+  const session = await xr.requestSession('immersive-ar', {
+    requiredFeatures: ['hit-test'],
+    optionalFeatures: ['dom-overlay'],
+    domOverlay: { root: opts.overlay },
+  });
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(window.devicePixelRatio);
@@ -45,16 +60,10 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   reticle.visible = false;
   scene.add(reticle);
 
-  const sammy = await Sammy.create(opts.sammyUrl);
+  const sammy = await sammyPromise;
   scene.add(sammy.object);
 
-  const session = await xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test'],
-    optionalFeatures: ['dom-overlay'],
-    domOverlay: { root: opts.overlay },
-  });
   await renderer.xr.setSession(session);
-
   const refSpace = renderer.xr.getReferenceSpace();
   if (!refSpace) throw new Error('Kunde inte skapa referensrymd.');
   const viewerSpace = await session.requestReferenceSpace('viewer');
@@ -70,35 +79,35 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   };
   setPhase('searching');
 
-  // Tryck: på Sammy → hopp, annars ställ Sammy där ringen är.
+  const place = () => {
+    sammy.placeAt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix));
+    reticle.visible = false;
+    setPhase('placed');
+  };
+
+  // Tryck: på Sammy → callback, annars ställ Sammy där ringen är.
   const raycaster = new THREE.Raycaster();
   const rayMatrix = new THREE.Matrix4();
   session.addEventListener('select', (event) => {
-    if (sammy.placed) {
-      const pose = event.frame.getPose(event.inputSource.targetRaySpace, refSpace);
-      if (pose) {
-        rayMatrix.fromArray(pose.transform.matrix);
-        const origin = new THREE.Vector3().setFromMatrixPosition(rayMatrix);
-        const direction = new THREE.Vector3(0, 0, -1).transformDirection(rayMatrix);
-        raycaster.set(origin, direction);
-        if (sammy.isHitBy(raycaster)) {
-          sammy.hop();
-          speak(pick(TAP_LINES));
-        }
-      }
+    if (!sammy.placed) {
+      if (reticle.visible) place();
       return;
     }
-    if (reticle.visible) {
-      sammy.placeAt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix));
-      reticle.visible = false;
-      setPhase('placed');
-      speak(pick(GREETINGS));
-    }
+    const pose = event.frame.getPose(event.inputSource.targetRaySpace, refSpace);
+    if (!pose) return;
+    rayMatrix.fromArray(pose.transform.matrix);
+    raycaster.set(
+      new THREE.Vector3().setFromMatrixPosition(rayMatrix),
+      new THREE.Vector3(0, 0, -1).transformDirection(rayMatrix),
+    );
+    if (sammy.isHitBy(raycaster)) opts.onSammyTap?.();
   });
 
   const cameraPosition = new THREE.Vector3();
+  const hitPosition = new THREE.Vector3();
+  let stableSince: number | null = null;
   const timer = new THREE.Timer();
-  renderer.setAnimationLoop((_time, frame) => {
+  renderer.setAnimationLoop((time, frame) => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
 
@@ -110,11 +119,24 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
       }
 
       if (!sammy.placed) {
-        const hit = frame.getHitTestResults(hitTestSource)[0];
-        const hitPose = hit?.getPose(refSpace);
+        const hitPose = frame.getHitTestResults(hitTestSource)[0]?.getPose(refSpace);
         reticle.visible = !!hitPose;
-        if (hitPose) reticle.matrix.fromArray(hitPose.transform.matrix);
-        setPhase(hitPose ? 'ready' : 'searching');
+        if (hitPose) {
+          reticle.matrix.fromArray(hitPose.transform.matrix);
+          hitPosition.setFromMatrixPosition(reticle.matrix);
+          const dx = hitPosition.x - cameraPosition.x;
+          const dz = hitPosition.z - cameraPosition.z;
+          const horizontal = Math.hypot(dx, dz);
+          if (horizontal >= AUTO_PLACE_MIN_M && horizontal <= AUTO_PLACE_MAX_M) {
+            stableSince ??= time;
+            if (time - stableSince > AUTO_PLACE_MS) place();
+          } else {
+            stableSince = null;
+          }
+        } else {
+          stableSince = null;
+        }
+        if (!sammy.placed) setPhase(hitPose ? 'ready' : 'searching');
       }
     }
 
@@ -127,15 +149,11 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
     hitTestSource.cancel();
     renderer.domElement.remove();
     renderer.dispose();
-    speechSynthesis?.cancel();
     opts.onEnd();
   });
 
   return {
-    end: () => void session.end(),
-    moveSammy: () => {
-      sammy.hide();
-      setPhase('searching');
-    },
+    end: () => void session.end().catch(() => undefined),
+    hop: () => sammy.hop(),
   };
 }
