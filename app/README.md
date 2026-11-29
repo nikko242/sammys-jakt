@@ -62,3 +62,7 @@ Lägg till `?debug` i adressen för att få en knapp som startar ett mellanspel 
 GitHub Actions (`.github/workflows/ci.yml`) bygger appen vid varje push. Från `main` publiceras `app/dist` på GitHub Pages: https://nikko242.github.io/sammys-jakt/
 
 Repot ligger under det privata kontot `nikko242`. gh:s aktiva konto är jobbkontot, så gh-kommandon körs med `GH_TOKEN=$(gh auth token --user nikko242) gh …`.
+
+### AI-bilder
+
+Källbilder med transparent bakgrund läggs i `art/<figur>/<pose>.png`, t.ex. från ChatGPT eller `npm run images` (ElevenLabs, kräver Pro). `npm run art` gör om dem till WebP i `public/characters/` och lägger på tomteluvan (luvans läge per bild står i `HAT` i `scripts/prepare-art.mjs`). Vilka poser som finns som AI-bild anges i `SAMMY_ART` i `src/content/characters.ts`. Saknade poser visas med AI-bilden för `sit` och en animation.

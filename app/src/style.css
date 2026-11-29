@@ -433,3 +433,7 @@ p { margin: 0; }
 @keyframes breathe {
   50% { transform: scale(1.03, 0.97); }
 }
+
+/* Saknas en egen bild för posen visar animationen känslan i stället */
+.actor.fallback-pose.anim-sleep { animation: sleep 2.2s ease-in-out infinite; }
+.actor.fallback-pose.anim-jump { animation: hop 0.5s ease-out infinite; }

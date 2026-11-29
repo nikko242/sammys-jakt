@@ -9,7 +9,7 @@
 //   npm run images                          alla poser som saknas
 //   npm run images -- --force --poses sit   generera om
 //
-// Resultat: public/characters/sammy/<pose>.png. Generation-id sparas lokalt i
+// Resultat: art/sammy/<pose>.png (kör sedan npm run art för WebP + julluva). Generation-id sparas lokalt i
 // assets/genererat/sammy-bilder.json (utanför repot).
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(APP, '..');
 const PHOTOS = join(ROOT, 'assets', 'foton', 'sammy');
 const STATE_FILE = join(ROOT, 'assets', 'genererat', 'sammy-bilder.json');
-const OUT = join(APP, 'public', 'characters', 'sammy');
+const OUT = join(APP, 'art', 'sammy'); // sedan: npm run art
 const API = 'https://api.elevenlabs.io/v1';
 const MODEL = 'gpt-image-1.5';
 

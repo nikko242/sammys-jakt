@@ -46,7 +46,11 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
     const el = actor(who);
     el.className = `actor anim-${anim}`;
     const pose = ANIM_POSE[anim as ActorAnim];
-    if (pose) el.src = characterImage(who, pose, ctx.skin);
+    if (pose) {
+      el.src = characterImage(who, pose, ctx.skin);
+      // Saknas bild för posen får CSS visa den (t.ex. lägga figuren ner när den sover).
+      el.classList.toggle('fallback-pose', !CHARACTERS[who].hasPose(pose));
+    }
   };
   // Web Animations, så att figurens CSS-animation (t.ex. "hide") fortsätter efteråt.
   const kick = (el: HTMLElement) =>
