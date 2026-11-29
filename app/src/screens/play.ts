@@ -1,9 +1,12 @@
-import { isArSupported, startAr, type ArHandle, type ArPhase } from '../ar/arSession';
+import { isArSupported, startAr, type ArHandle } from '../ar/arSession';
 import { bark, sniff, unlockAudio } from '../audio';
 import { getChallenge, WRONG_ANSWER } from '../content/challenges';
+import { interludesFor } from '../content/interludes';
 import { fillText, getTheme, SAMMY_URL, TREASURES } from '../content/themes';
 import { bearingDeg, distanceM, subscribeGps, subscribeHeading } from '../geo';
-import type { Challenge, Hunt, LatLon, Station } from '../model';
+import { runInterlude } from '../interludes/runner';
+import { InterludeScheduler } from '../interludes/scheduler';
+import { MIN_RADIUS_M, type Challenge, type Hunt, type Interlude, type LatLon, type Station } from '../model';
 import { speak, stopSpeaking } from '../speech';
 import { getPhoto } from '../storage';
 import { actionOf, cap, esc, keepAwake, pick, vibrate } from '../util';
@@ -36,10 +39,13 @@ const KID_HINTS = [
 /** Hur ofta Sammy låter per nivå (ms). Låg nivå = nosar, hög = skäller. */
 const SOUND_INTERVAL_MS = [8000, 6000, 4500, 3000, 1800, 1000];
 
-const AR_HINTS: Record<Exclude<ArPhase, 'placed'>, string> = {
-  searching: 'Rör telefonen långsamt över marken …',
-  ready: 'Där! Håll telefonen stilla …',
-};
+const AR_HINT = 'Titta! Där kommer Sammy …';
+
+/** Så många positioner i rad inom radien krävs för "framme". */
+const ARRIVE_FIXES = 2;
+
+/** ?debug i adressen visar en knapp som startar ett mellanspel direkt. */
+const DEBUG = new URLSearchParams(location.search).has('debug');
 
 const arSupported = isArSupported();
 
@@ -52,6 +58,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     { pos: hunt.treasure.pos, radiusM: hunt.treasure.radiusM },
   ];
 
+  const scheduler = new InterludeScheduler(interludesFor(hunt.themeId));
   let index = 0;
   let arrivedIndex = -1;
   let rewards = 0;
@@ -72,6 +79,10 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
   const label = () =>
     target().station ? `Station ${index + 1} av ${hunt.stations.length}` : `${treasure.icon} ${cap(treasure.name)}`;
   const basket = () => `${theme.rewardIcon} × ${rewards}`;
+  const addRewards = (delta: number) => {
+    rewards = Math.max(0, rewards + delta);
+    document.querySelectorAll('.basket').forEach((b) => (b.textContent = basket()));
+  };
   const bar = () => `
     <header class="bar">
       <button class="pill" data-act="quit" aria-label="Avsluta">✕</button>
@@ -121,7 +132,23 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
           <span id="dist">Väntar på GPS …</span>
         </div>
         <button class="pill" data-act="arrive">Vi är framme</button>
+        ${DEBUG ? '<button class="pill" data-act="interlude">Händelse (debug)</button>' : ''}
+        <div class="stage" id="stage" hidden></div>
       </section>`;
+
+    const stage = root.querySelector<HTMLElement>('#stage')!;
+    let interlude: AbortController | null = null;
+    let insideCount = 0;
+
+    const playInterlude = (it: Interlude) => {
+      if (interlude) return;
+      interlude = new AbortController();
+      runInterlude(it, { stage, addRewards, signal: interlude.signal })
+        .catch((err) => {
+          if (!interlude?.signal.aborted) console.error(err);
+        })
+        .finally(() => (interlude = null));
+    };
 
     const paws = [...root.querySelectorAll<HTMLElement>('.paws span')];
     const kidHint = root.querySelector<HTMLElement>('#kid-hint')!;
@@ -144,7 +171,18 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
         const d = distanceM(fix.pos, t.pos);
         bearing = bearingDeg(fix.pos, t.pos);
         distEl.textContent = `≈ ${Math.round(d)} m  (GPS ±${Math.round(fix.accuracyM)} m)`;
-        const next = meterLevel(d, t.radiusM);
+        if (interlude) return; // nosmätaren pausar under mellanspel
+
+        const it = scheduler.onFix(fix, d, rewards);
+        if (it) {
+          playInterlude(it);
+          return;
+        }
+
+        // Radien följer GPS-noggrannheten, mellan MIN_RADIUS_M och stationens radie.
+        const radius = Math.min(t.radiusM, Math.max(MIN_RADIUS_M, fix.accuracyM));
+        insideCount = d <= radius ? insideCount + 1 : 0;
+        const next = insideCount >= ARRIVE_FIXES ? 5 : Math.min(4, meterLevel(d, radius));
         if (level >= 0 && next > level) {
           bark(0.6);
           vibrate(80);
@@ -164,7 +202,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
       updateArrow();
     });
     const soundTimer = setInterval(() => {
-      if (level < 0) return;
+      if (level < 0 || interlude) return;
       const now = performance.now();
       if (now - lastSound < SOUND_INTERVAL_MS[level]) return;
       lastSound = now;
@@ -172,17 +210,24 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
       else sniff();
     }, 250);
 
+    scheduler.startLeg();
     stopSeek = () => {
       unsubGps();
       unsubHeading();
       clearInterval(soundTimer);
+      interlude?.abort();
       stopSeek = null;
     };
 
     root.onclick = (e) => {
+      if (interlude) return;
       const act = actionOf(e);
       if (act === 'arrive') arrive();
       if (act === 'quit') quit();
+      if (act === 'interlude') {
+        const it = scheduler.next(rewards);
+        if (it) playInterlude(it);
+      }
     };
   }
 
@@ -229,7 +274,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
           <span class="pill basket">${basket()}</span>
         </div>
         <div class="ar-bottom">
-          <p class="hint" id="ar-hint">${AR_HINTS.searching}</p>
+          <p class="hint" id="ar-hint">${AR_HINT}</p>
           <div id="ar-card"></div>
         </div>`;
       overlay.hidden = false;
@@ -244,8 +289,8 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
           overlay,
           sammyUrl: SAMMY_URL,
           onPhase: (phase) => {
-            hintEl.textContent = phase === 'placed' ? '' : AR_HINTS[phase];
-            if (phase === 'placed' && !cardEl.hasChildNodes()) mountCard(cardEl, overlay, challenge, () => ar?.hop());
+            hintEl.textContent = phase === 'placed' ? '' : AR_HINT;
+            if (phase === 'placed' && !cardEl.hasChildNodes()) mountCard(cardEl, challenge, () => ar?.hop());
           },
           onSammyTap: () => {
             ar?.hop();
@@ -285,7 +330,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     root.onclick = (e) => {
       if (actionOf(e) === 'quit') quit();
     };
-    mountCard(root.querySelector<HTMLElement>('#flat-card')!, root, challenge, () => {
+    mountCard(root.querySelector<HTMLElement>('#flat-card')!, challenge, () => {
       img.classList.remove('jump');
       void img.offsetWidth;
       img.classList.add('jump');
@@ -293,7 +338,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
   }
 
   /** Kortet med utmaningen eller skatten. Samma i AR-overlayn och utan AR. */
-  function mountCard(el: HTMLElement, scope: HTMLElement, challenge: Challenge | null, hop: () => void): void {
+  function mountCard(el: HTMLElement, challenge: Challenge | null, hop: () => void): void {
     if (challenge) {
       el.innerHTML = `
         <div class="card">
@@ -343,8 +388,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
         leaveScene(showFound);
       } else if (act === 'done' || answer?.correct) {
         busy = true;
-        rewards++;
-        scope.querySelectorAll('.basket').forEach((b) => (b.textContent = basket()));
+        addRewards(1);
         answerBtn?.classList.add('right');
         hop();
         bark();

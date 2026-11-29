@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const APPEAR_S = 0.45;
+const RUN_IN_S = 0.9;
 const HOP_S = 0.6;
 const HOP_HEIGHT_M = 0.25;
 
@@ -13,6 +14,10 @@ export class Sammy {
   private readonly body = new THREE.Group();
   private readonly sprite: THREE.Mesh;
   private readonly shadow: THREE.Mesh;
+  /** Där Sammy ska stå. Positionen glider dit (t.ex. när golvet justeras). */
+  private readonly target = new THREE.Vector3();
+  private readonly runFrom = new THREE.Vector3();
+  private runT = -1;
   private appearT = 0;
   private hopT = -1;
   private time = 0;
@@ -47,11 +52,27 @@ export class Sammy {
     return this.object.visible;
   }
 
-  placeAt(position: THREE.Vector3): void {
-    this.object.position.copy(position);
+  /** Ställ ut Sammy. Med runFrom springer han in från den punkten, annars "poppar" han upp. */
+  placeAt(position: THREE.Vector3, runFrom?: THREE.Vector3): void {
+    this.target.copy(position);
     this.object.visible = true;
-    this.appearT = 0;
     this.hopT = -1;
+    if (runFrom) {
+      this.runFrom.copy(runFrom);
+      this.object.position.copy(runFrom);
+      this.runT = 0;
+      this.appearT = APPEAR_S;
+    } else {
+      this.object.position.copy(position);
+      this.runT = -1;
+      this.appearT = 0;
+    }
+  }
+
+  /** Justera golvhöjden när den riktiga marken hittats. */
+  setGroundY(y: number): void {
+    this.target.y = y;
+    this.runFrom.y = y;
   }
 
   hide(): void {
@@ -75,6 +96,18 @@ export class Sammy {
     const dz = cameraPosition.z - this.object.position.z;
     this.object.rotation.y = Math.atan2(dx, dz);
 
+    // Spring in, eller glid mjukt mot målet.
+    let runBounce = 0;
+    if (this.runT >= 0) {
+      this.runT += dt;
+      const p = Math.min(1, this.runT / RUN_IN_S);
+      this.object.position.lerpVectors(this.runFrom, this.target, 1 - (1 - p) ** 2);
+      runBounce = Math.abs(Math.sin(p * Math.PI * 5)) * 0.07 * (1 - p);
+      if (p >= 1) this.runT = -1;
+    } else {
+      this.object.position.lerp(this.target, 1 - Math.exp(-dt * 6));
+    }
+
     // "Pop" när han dyker upp.
     this.appearT += dt;
     const scale = this.appearT < APPEAR_S ? easeOutBack(this.appearT / APPEAR_S) : 1;
@@ -85,18 +118,18 @@ export class Sammy {
     this.body.scale.y *= 1 + 0.02 * Math.sin(this.time * 3);
 
     // Hopp: parabel, skuggan krymper i luften.
-    let y = 0;
+    let y = runBounce;
     if (this.hopT >= 0) {
       this.hopT += dt;
       const p = this.hopT / HOP_S;
       if (p >= 1) {
         this.hopT = -1;
       } else {
-        y = 4 * HOP_HEIGHT_M * p * (1 - p);
+        y += 4 * HOP_HEIGHT_M * p * (1 - p);
       }
     }
     this.body.position.y = y;
-    this.shadow.scale.multiplyScalar(1 - 0.5 * (y / HOP_HEIGHT_M));
+    this.shadow.scale.multiplyScalar(1 - 0.5 * Math.min(1, y / HOP_HEIGHT_M));
   }
 }
 

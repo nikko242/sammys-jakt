@@ -1,7 +1,16 @@
 import { challengesFor, getChallenge } from '../content/challenges';
 import { TREASURES } from '../content/themes';
 import { distanceM, subscribeGps, type Fix } from '../geo';
-import { DEFAULT_RADIUS_M, newId, type Hunt, type LatLon, type Station, type Treasure, type TreasureKind } from '../model';
+import {
+  DEFAULT_RADIUS_M,
+  MIN_STATION_SPACING_M,
+  newId,
+  type Hunt,
+  type LatLon,
+  type Station,
+  type Treasure,
+  type TreasureKind,
+} from '../model';
 import { putPhoto, saveHunt, shrinkImage } from '../storage';
 import { actionOf, cap, esc, pick, vibrate } from '../util';
 import type { Cleanup, Nav } from './nav';
@@ -18,6 +27,9 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
   let hintPhoto: Blob | null = null;
   let fix: Fix | null = null;
   let pendingPos: LatLon | null = null;
+  let startPos: LatLon | null = null;
+  let forceAction: string | null = null;
+  let forceUntil = 0;
 
   root.innerHTML = `
     <section class="screen create">
@@ -74,6 +86,7 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
   const unsubscribe = subscribeGps(
     (f) => {
       fix = f;
+      if (!startPos && f.accuracyM <= 25) startPos = { ...f.pos };
       gpsEl.textContent = `GPS ±${Math.round(f.accuracyM)} m`;
       gpsEl.classList.toggle('warn', f.accuracyM > POOR_ACCURACY_M);
     },
@@ -93,13 +106,32 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
     return { ...fix.pos };
   }
 
+  /** Säger ifrån om punkten ligger för nära förra stationen (eller starten). Ett andra tryck lägger ändå. */
+  function spacingOk(pos: LatLon, action: string): boolean {
+    const ref = stations.at(-1)?.pos ?? startPos;
+    if (!ref) return true;
+    const d = distanceM(ref, pos);
+    if (d >= MIN_STATION_SPACING_M) return true;
+    if (forceAction === action && performance.now() < forceUntil) {
+      forceAction = null;
+      return true;
+    }
+    forceAction = action;
+    forceUntil = performance.now() + 8000;
+    const refName = stations.length ? 'förra stationen' : 'starten';
+    statusEl.textContent = `För nära ${refName} (${Math.round(d)} m). Gå minst ${MIN_STATION_SPACING_M} m, annars säger Sammy "framme" direkt. Tryck igen för att lägga ändå.`;
+    vibrate(250);
+    return false;
+  }
+
   function render(): void {
     listEl.innerHTML = stations
       .map((s, i) => {
         const c = getChallenge(s.challengeId);
-        const prev = stations[i - 1];
-        const near = prev ? distanceM(prev.pos, s.pos) : Infinity;
-        const warn = near < DEFAULT_RADIUS_M * 2 ? `<span class="warn-text">⚠ bara ${Math.round(near)} m från förra</span>` : '';
+        const ref = i > 0 ? stations[i - 1].pos : startPos;
+        const near = ref ? distanceM(ref, s.pos) : Infinity;
+        const refName = i > 0 ? 'förra' : 'starten';
+        const warn = near < MIN_STATION_SPACING_M ? `<span class="warn-text">⚠ bara ${Math.round(near)} m från ${refName}</span>` : '';
         return `<li><span class="list-icon">${c.icon}</span><div class="list-text"><strong>${esc(c.title)}</strong>${warn}</div><button class="icon-btn" data-act="remove" data-index="${i}" aria-label="Ta bort">✕</button></li>`;
       })
       .join('');
@@ -151,7 +183,7 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
         break;
       case 'add':
         pendingPos = currentPos();
-        if (pendingPos) sheet.hidden = false;
+        if (pendingPos && spacingOk(pendingPos, 'add')) sheet.hidden = false;
         break;
       case 'cancel-pick':
         pendingPos = null;
@@ -165,7 +197,7 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
       }
       case 'treasure': {
         const pos = currentPos();
-        if (!pos) break;
+        if (!pos || !spacingOk(pos, 'treasure')) break;
         treasure = { kind, pos, radiusM: DEFAULT_RADIUS_M };
         vibrate([60, 60, 60]);
         render();
@@ -180,6 +212,7 @@ export function createScreen(root: HTMLElement, nav: Nav): Cleanup {
           id: newId(),
           title,
           themeId: THEME_ID,
+          startPos: startPos ?? undefined,
           stations,
           treasure,
           createdAt: new Date().toISOString(),

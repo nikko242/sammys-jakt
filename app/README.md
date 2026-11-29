@@ -31,7 +31,14 @@ Kräver *Google Play Services for AR* på telefonen. Den installeras automatiskt
 - `src/screens/play.ts`: jakten, med nosmätare, Sammy i AR vid varje station, utmaningskort, skatten och diplom
 - `src/ar/arSession.ts`: WebXR-session, hit-test och automatisk placering av Sammy
 - `src/ar/sammy.ts`: Sammy som billboard (pappfigur) med pop, andning och hopp
-- `src/content/`: teman, skattyper och utmaningsbiblioteket
+- `src/content/`: teman, skattyper, figurer (Sammy och Ville), utmaningsbiblioteket och mellanspelen
+- `src/interludes/`: motorn för mellanspel. `scheduler.ts` bestämmer när ett mellanspel kommer (gången sträcka och tid), `runner.ts` spelar upp stegen och `sensors.ts` känner av klapp, skak och blås eller rop i mikrofonen
+
+### Mellanspel
+
+Mellanspelen är ren data (`Interlude` i `src/model.ts`, innehållet i `src/content/interludes.ts`): en lista med steg som `say`, `sound`, `anim`, `enter`/`exit`, `wait`, `interact` (tap/shake/blow/shout) och `reward`. Nya mellanspel läggs till utan ny kod och kan på sikt laddas som JSON eller genereras.
+
+Lägg till `?debug` i adressen för att få en knapp som startar ett mellanspel direkt på nosmätaren: https://nikko242.github.io/sammys-jakt/?debug
 - `src/geo.ts`, `src/audio.ts`, `src/speech.ts`, `src/storage.ts`: GPS och kompass, syntetiska skall, talsyntes, samt localStorage och IndexedDB
 - `public/sammy-placeholder.svg`: tillfällig Sammy-grafik
 

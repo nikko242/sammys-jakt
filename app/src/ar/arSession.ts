@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import { Sammy } from './sammy';
 
-export type ArPhase = 'searching' | 'ready' | 'placed';
+export type ArPhase = 'searching' | 'placed';
 
-/** Sammy ställs ut automatiskt när marken hittats stabilt på lagom avstånd. */
-const AUTO_PLACE_MS = 700;
-const AUTO_PLACE_MIN_M = 0.8;
-const AUTO_PLACE_MAX_M = 4;
+/** Sammy springer in så här snart kameran har en position. */
+const INSTANT_PLACE_MS = 400;
+/** Avstånd framför kameran där Sammy ställs. */
+const PLACE_DISTANCE_M = 2;
+/** Uppskattad telefonhöjd över marken när local-floor saknas. */
+const ASSUMED_PHONE_HEIGHT_M = 1.3;
+/** Hit-test-träffar som räknas som "marken vid Sammy". */
+const GROUND_MIN_M = 0.6;
+const GROUND_MAX_M = 5;
 
 export interface ArOptions {
   /** Rot för DOM-overlayn under AR-sessionen. */
@@ -38,27 +43,21 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   const sammyPromise = Sammy.create(opts.sammyUrl);
   const session = await xr.requestSession('immersive-ar', {
     requiredFeatures: ['hit-test'],
-    optionalFeatures: ['dom-overlay'],
+    optionalFeatures: ['dom-overlay', 'local-floor'],
     domOverlay: { root: opts.overlay },
   });
+  const enabled = (session as XRSession & { enabledFeatures?: readonly string[] }).enabledFeatures;
+  const hasFloor = !!enabled?.includes('local-floor');
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.xr.enabled = true;
-  renderer.xr.setReferenceSpaceType('local');
+  renderer.xr.setReferenceSpaceType(hasFloor ? 'local-floor' : 'local');
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
-
-  const reticle = new THREE.Mesh(
-    new THREE.RingGeometry(0.12, 0.15, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
-  );
-  reticle.matrixAutoUpdate = false;
-  reticle.visible = false;
-  scene.add(reticle);
 
   const sammy = await sammyPromise;
   scene.add(sammy.object);
@@ -79,20 +78,11 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   };
   setPhase('searching');
 
-  const place = () => {
-    sammy.placeAt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix));
-    reticle.visible = false;
-    setPhase('placed');
-  };
-
-  // Tryck: på Sammy → callback, annars ställ Sammy där ringen är.
+  // Tryck på Sammy → callback.
   const raycaster = new THREE.Raycaster();
   const rayMatrix = new THREE.Matrix4();
   session.addEventListener('select', (event) => {
-    if (!sammy.placed) {
-      if (reticle.visible) place();
-      return;
-    }
+    if (!sammy.placed) return;
     const pose = event.frame.getPose(event.inputSource.targetRaySpace, refSpace);
     if (!pose) return;
     rayMatrix.fromArray(pose.transform.matrix);
@@ -104,8 +94,24 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   });
 
   const cameraPosition = new THREE.Vector3();
+  const cameraMatrix = new THREE.Matrix4();
   const hitPosition = new THREE.Vector3();
-  let stableSince: number | null = null;
+  let firstPoseAt: number | null = null;
+  let groundFound = false;
+
+  /** Ställ Sammy 2 m framför kameran på uppskattat golv, inspringande från sidan. */
+  const placeEstimated = () => {
+    const forward = new THREE.Vector3(0, 0, -1).transformDirection(cameraMatrix).setY(0);
+    if (forward.lengthSq() < 1e-4) forward.set(0, 0, -1);
+    forward.normalize();
+    const right = new THREE.Vector3(-forward.z, 0, forward.x);
+    const groundY = hasFloor ? 0 : cameraPosition.y - ASSUMED_PHONE_HEIGHT_M;
+    const spot = cameraPosition.clone().addScaledVector(forward, PLACE_DISTANCE_M).setY(groundY);
+    const from = spot.clone().addScaledVector(right, 1.8);
+    sammy.placeAt(spot, from);
+    setPhase('placed');
+  };
+
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((time, frame) => {
     timer.update();
@@ -114,29 +120,23 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
     if (frame) {
       const viewerPose = frame.getViewerPose(refSpace);
       if (viewerPose) {
-        const p = viewerPose.transform.position;
-        cameraPosition.set(p.x, p.y, p.z);
+        cameraMatrix.fromArray(viewerPose.transform.matrix);
+        cameraPosition.setFromMatrixPosition(cameraMatrix);
+        firstPoseAt ??= time;
+        if (!sammy.placed && time - firstPoseAt > INSTANT_PLACE_MS) placeEstimated();
       }
 
-      if (!sammy.placed) {
+      // Justera golvhöjden när hit-test hittar riktig mark på rimligt avstånd.
+      if (sammy.placed && !groundFound) {
         const hitPose = frame.getHitTestResults(hitTestSource)[0]?.getPose(refSpace);
-        reticle.visible = !!hitPose;
         if (hitPose) {
-          reticle.matrix.fromArray(hitPose.transform.matrix);
-          hitPosition.setFromMatrixPosition(reticle.matrix);
-          const dx = hitPosition.x - cameraPosition.x;
-          const dz = hitPosition.z - cameraPosition.z;
-          const horizontal = Math.hypot(dx, dz);
-          if (horizontal >= AUTO_PLACE_MIN_M && horizontal <= AUTO_PLACE_MAX_M) {
-            stableSince ??= time;
-            if (time - stableSince > AUTO_PLACE_MS) place();
-          } else {
-            stableSince = null;
+          hitPosition.set(hitPose.transform.position.x, hitPose.transform.position.y, hitPose.transform.position.z);
+          const horizontal = Math.hypot(hitPosition.x - cameraPosition.x, hitPosition.z - cameraPosition.z);
+          if (horizontal >= GROUND_MIN_M && horizontal <= GROUND_MAX_M && hitPosition.y < cameraPosition.y - 0.3) {
+            sammy.setGroundY(hitPosition.y);
+            groundFound = true;
           }
-        } else {
-          stableSince = null;
         }
-        if (!sammy.placed) setPhase(hitPose ? 'ready' : 'searching');
       }
     }
 
