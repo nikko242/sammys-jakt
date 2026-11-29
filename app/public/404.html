@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sammys jakt</title>
+    <script>
+      // GitHub Pages visar den här sidan för okända adresser under appen (t.ex. /sammys-jakt/debug).
+      // Skicka vidare till appen, och behåll felsökningsläget om "debug" fanns i adressen.
+      const base = '/' + location.pathname.split('/')[1] + '/';
+      const debug = /debug/i.test(location.pathname + location.search) ? '?debug' : '';
+      location.replace(base + debug);
+    </script>
+  </head>
+  <body></body>
+</html>
