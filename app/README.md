@@ -55,7 +55,7 @@ Mellanspelen är ren data (`Interlude` i `src/model.ts`, innehållet i `src/cont
 
 Lägg till `?debug` i adressen för att få en knapp som startar ett mellanspel direkt på nosmätaren: https://nikko242.github.io/sammys-jakt/?debug
 - `src/geo.ts`, `src/audio.ts`, `src/speech.ts`, `src/storage.ts`: GPS och kompass, syntetiska skall, talsyntes, samt localStorage och IndexedDB
-- `public/sammy-placeholder.svg`: tillfällig Sammy-grafik
+- `public/characters/`: figurernas bilder (Sammy som AI-bild och SVG-poser, Ville som platshållare)
 
 ## Publicering
 
