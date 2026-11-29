@@ -45,6 +45,11 @@ export interface Hunt {
 
 export type CharacterId = 'sammy' | 'ville';
 
+export interface VoiceStyle {
+  pitch: number;
+  rate: number;
+}
+
 export type ActorAnim = 'idle' | 'sniff' | 'jump' | 'hide' | 'sleep' | 'shake' | 'run' | 'spin';
 
 export type SoundId = 'bark' | 'barkVille' | 'sniff' | 'fart' | 'snore' | 'whine' | 'pop' | 'tada';
@@ -95,6 +100,8 @@ export interface Challenge {
 export interface Theme {
   id: string;
   name: string;
+  /** Utstyrsel för figurerna, t.ex. 'jul' = tomteluva. */
+  skin?: string;
   /** Texterna kan innehålla {skatt}, {Skatt} och {enSkatt}. */
   intro: string;
   arrive: string[];

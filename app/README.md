@@ -34,6 +34,21 @@ Kräver *Google Play Services for AR* på telefonen. Den installeras automatiskt
 - `src/content/`: teman, skattyper, figurer (Sammy och Ville), utmaningsbiblioteket och mellanspelen
 - `src/interludes/`: motorn för mellanspel. `scheduler.ts` bestämmer när ett mellanspel kommer (gången sträcka och tid), `runner.ts` spelar upp stegen och `sensors.ts` känner av klapp, skak och blås eller rop i mikrofonen
 
+### Grafik
+
+Sammys poser (sitter, glad, nosar, rädd och sover, med och utan tomteluva) genereras som SVG av gemensamma delar i `scripts/build-sammy.mjs` → `public/characters/sammy/`. Kör `npm run sammy` efter ändringar. Figurernas bilder per pose väljs i `src/content/characters.ts`. Animationerna i mellanspelen byter pose automatiskt (`ANIM_POSE`).
+
+### Röster (ElevenLabs)
+
+Replikerna genereras i förväg som MP3 i `public/voice/`, och appen spelar dem när de finns, annars talsyntes.
+
+1. Lägg API-nyckeln i `app/.env.local`: `ELEVENLABS_API_KEY=...` (filen ignoreras av git).
+2. `npm run voices -- --list` visar rösterna i kontot. Skriv in valda `voiceId` för Sammy och Ville i `voices.json`.
+3. `npm run voices -- --dry-run` visar vad som genereras och hur många tecken det blir.
+4. `npm run voices` genererar det som saknas och skriver `public/voice/manifest.json`.
+
+Nyckeln per replik är en hash av figur och text (`src/voice/key.ts`). En ändrad text blir alltså en ny fil, och `--prune` tar bort gamla.
+
 ### Mellanspel
 
 Mellanspelen är ren data (`Interlude` i `src/model.ts`, innehållet i `src/content/interludes.ts`): en lista med steg som `say`, `sound`, `anim`, `enter`/`exit`, `wait`, `interact` (tap/shake/blow/shout) och `reward`. Nya mellanspel läggs till utan ny kod och kan på sikt laddas som JSON eller genereras.

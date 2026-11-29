@@ -38,6 +38,6 @@ export async function keepAwake(on: boolean): Promise<void> {
   }
 }
 
-document.addEventListener('visibilitychange', () => {
+globalThis.document?.addEventListener('visibilitychange', () => {
   if (wantAwake && document.visibilityState === 'visible') void keepAwake(true);
 });

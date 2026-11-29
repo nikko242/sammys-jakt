@@ -1,5 +1,5 @@
 import { playSound, SOUND_MS } from '../audio';
-import { CHARACTERS } from '../content/characters';
+import { ANIM_POSE, CHARACTERS, characterImage } from '../content/characters';
 import type { ActorAnim, CharacterId, InteractAction, Interlude, InterludeStep } from '../model';
 import { speak, stopSpeaking } from '../speech';
 import { vibrate } from '../util';
@@ -9,6 +9,8 @@ export interface InterludeContext {
   /** Tom container som scenen ritas i (helskärm). */
   stage: HTMLElement;
   addRewards(delta: number): void;
+  /** Temats utstyrsel (t.ex. 'jul' = tomteluva). */
+  skin?: string;
   signal: AbortSignal;
 }
 
@@ -21,7 +23,7 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
   stage.innerHTML = `
     <div class="actors">
       ${interlude.characters
-        .map((id) => `<img class="actor anim-idle" data-who="${id}" src="${CHARACTERS[id].image}" alt="${CHARACTERS[id].name}" ${id === 'sammy' ? '' : 'hidden'} />`)
+        .map((id) => `<img class="actor anim-idle" data-who="${id}" src="${characterImage(id, 'sit', ctx.skin)}" alt="${CHARACTERS[id].name}" ${id === 'sammy' ? '' : 'hidden'} />`)
         .join('')}
     </div>
     <p class="bubble"></p>
@@ -33,10 +35,18 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
     </div>`;
   stage.hidden = false;
 
-  const actor = (who: CharacterId) => stage.querySelector<HTMLElement>(`[data-who="${who}"]`)!;
+  const actor = (who: CharacterId) => stage.querySelector<HTMLImageElement>(`[data-who="${who}"]`)!;
   const bubble = stage.querySelector<HTMLElement>('.bubble')!;
+  // Förladda poserna så att bildbytena inte blinkar.
+  for (const id of interlude.characters) {
+    for (const pose of new Set(Object.values(ANIM_POSE))) new Image().src = characterImage(id, pose, ctx.skin);
+  }
+  /** Byt animation, och bild när animationen har en egen pose (enter/exit behåller bilden). */
   const setAnim = (who: CharacterId, anim: ActorAnim | string) => {
-    actor(who).className = `actor anim-${anim}`;
+    const el = actor(who);
+    el.className = `actor anim-${anim}`;
+    const pose = ANIM_POSE[anim as ActorAnim];
+    if (pose) el.src = characterImage(who, pose, ctx.skin);
   };
   // Web Animations, så att figurens CSS-animation (t.ex. "hide") fortsätter efteråt.
   const kick = (el: HTMLElement) =>
@@ -53,7 +63,7 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
     prompt.querySelector('.prompt-text')!.textContent = step.prompt;
     meter.hidden = step.action !== 'blow' && step.action !== 'shout';
     prompt.hidden = false;
-    void speak(step.prompt, CHARACTERS.sammy.voice);
+    void speak(step.prompt, 'sammy');
 
     const local = new AbortController();
     const onAbort = () => local.abort(signal.reason);
@@ -110,7 +120,7 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
         if (step.anim) setAnim(step.who, step.anim);
         bubble.textContent = `${c.name}: ${step.text}`;
         bubble.dataset.who = step.who;
-        await speak(step.text, c.voice);
+        await speak(step.text, step.who);
         break;
       }
       case 'sound':

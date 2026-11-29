@@ -1,0 +1,108 @@
+// Genererar Sammys och Villes repliker som MP3 med ElevenLabs, så att appen kan spela
+// riktiga röster offline. Redan genererade repliker hoppas över (cache per replik).
+//
+//   npm run voices -- --list       visa röster i ditt ElevenLabs-konto
+//   npm run voices -- --dry-run    visa vad som skulle genereras och hur många tecken
+//   npm run voices                 generera det som saknas
+//   npm run voices -- --only sammy-1a2b3c4d   generera om en enskild replik
+//   npm run voices -- --prune      ta bort filer för repliker som inte längre finns
+//
+// API-nyckeln läses från ELEVENLABS_API_KEY eller från app/.env.local (ligger aldrig i git).
+// Röster och inställningar per figur finns i app/voices.json.
+
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(APP, 'public', 'voice');
+const API = 'https://api.elevenlabs.io/v1';
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(`--${name}`);
+const option = (name) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+
+const envFile = join(APP, '.env.local');
+if (!process.env.ELEVENLABS_API_KEY && existsSync(envFile)) process.loadEnvFile(envFile);
+const apiKey = process.env.ELEVENLABS_API_KEY;
+const config = JSON.parse(readFileSync(join(APP, 'voices.json'), 'utf8'));
+
+async function api(path, init = {}) {
+  if (!apiKey) throw new Error('ELEVENLABS_API_KEY saknas (sätt den i miljön eller i app/.env.local).');
+  const res = await fetch(`${API}${path}`, {
+    ...init,
+    headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', ...init.headers },
+  });
+  if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${await res.text()}`);
+  return res;
+}
+
+if (flag('list')) {
+  const { voices } = await (await api('/voices')).json();
+  for (const v of voices) {
+    const labels = Object.values(v.labels ?? {}).join(', ');
+    console.log(`${v.voice_id}  ${v.name.padEnd(28)} ${labels}`);
+  }
+  process.exit(0);
+}
+
+// Läs replikerna ur appens innehåll via Vite (TypeScript, import.meta.env osv.).
+const vite = await createServer({ root: APP, logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' });
+let lines;
+try {
+  const { collectLines } = await vite.ssrLoadModule('/src/voice/lines.ts');
+  lines = collectLines();
+} finally {
+  await vite.close();
+}
+
+mkdirSync(OUT, { recursive: true });
+const only = option('only');
+const missing = lines.filter((l) => (only ? l.key === only : !existsSync(join(OUT, `${l.key}.mp3`))));
+const chars = missing.reduce((sum, l) => sum + l.text.length, 0);
+
+console.log(`${lines.length} repliker, ${missing.length} att generera (${chars} tecken).`);
+
+if (flag('prune')) {
+  const keep = new Set(lines.map((l) => `${l.key}.mp3`));
+  for (const file of readdirSync(OUT)) {
+    if (file.endsWith('.mp3') && !keep.has(file)) {
+      unlinkSync(join(OUT, file));
+      console.log('tog bort', file);
+    }
+  }
+}
+
+if (flag('dry-run')) {
+  for (const l of missing) console.log(`  ${l.key}  ${l.text}`);
+  process.exit(0);
+}
+
+for (const [i, line] of missing.entries()) {
+  const voice = config.characters[line.who];
+  if (!voice?.voiceId) throw new Error(`Ingen röst för "${line.who}" i voices.json.`);
+  const body = {
+    text: line.text,
+    model_id: voice.model ?? config.model,
+    voice_settings: voice.settings,
+  };
+  const languageCode = voice.languageCode ?? config.languageCode;
+  if (languageCode) body.language_code = languageCode;
+
+  const res = await api(`/text-to-speech/${voice.voiceId}?output_format=mp3_44100_128`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { Accept: 'audio/mpeg' },
+  });
+  writeFileSync(join(OUT, `${line.key}.mp3`), Buffer.from(await res.arrayBuffer()));
+  console.log(`[${i + 1}/${missing.length}] ${line.key}  ${line.text}`);
+}
+
+// Manifestet talar om för appen vilka repliker som finns som fil.
+const available = lines.filter((l) => existsSync(join(OUT, `${l.key}.mp3`))).map((l) => l.key);
+writeFileSync(join(OUT, 'manifest.json'), JSON.stringify({ keys: available }, null, 1) + '\n');
+console.log(`manifest.json: ${available.length} av ${lines.length} repliker har ljudfil.`);

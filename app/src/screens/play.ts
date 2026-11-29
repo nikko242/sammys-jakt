@@ -2,7 +2,8 @@ import { isArSupported, startAr, type ArHandle } from '../ar/arSession';
 import { bark, sniff, unlockAudio } from '../audio';
 import { getChallenge, WRONG_ANSWER } from '../content/challenges';
 import { interludesFor } from '../content/interludes';
-import { fillText, getTheme, SAMMY_URL, TREASURES } from '../content/themes';
+import { characterImage, type Pose } from '../content/characters';
+import { fillText, getTheme, HINT_PHOTO_LINE, TREASURES } from '../content/themes';
 import { bearingDeg, distanceM, subscribeGps, subscribeHeading } from '../geo';
 import { runInterlude } from '../interludes/runner';
 import { InterludeScheduler } from '../interludes/scheduler';
@@ -53,6 +54,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
   const theme = getTheme(hunt.themeId);
   const treasure = TREASURES[hunt.treasure.kind];
   const say = (text: string) => speak(fillText(text, treasure));
+  const sammy = (pose: Pose) => characterImage('sammy', pose, theme.skin);
   const targets: Target[] = [
     ...hunt.stations.map((s) => ({ pos: s.pos, radiusM: s.radiusM, station: s })),
     { pos: hunt.treasure.pos, radiusM: hunt.treasure.radiusM },
@@ -99,7 +101,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
   function showIntro(): void {
     root.innerHTML = `
       <section class="screen center">
-        <img class="sammy-big bob" src="${SAMMY_URL}" alt="Sammy" />
+        <img class="sammy-big bob" src="${sammy('sit')}" alt="Sammy" />
         <h1>${esc(hunt.title)}</h1>
         <p>${hunt.stations.length} stationer och ${treasure.indefinite} att hitta.</p>
         <button class="big" data-act="start">Starta jakten</button>
@@ -124,7 +126,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     root.innerHTML = `
       <section class="screen center seek">
         ${bar()}
-        <img class="sammy-big sniff" src="${SAMMY_URL}" alt="Sammy nosar" />
+        <img class="sammy-big sniff" src="${sammy('sniff')}" alt="Sammy nosar" />
         <div class="paws" aria-label="Nosmätare">${'<span>🐾</span>'.repeat(5)}</div>
         <p class="kid-hint" id="kid-hint">${KID_HINTS[0]}</p>
         <div class="adult">
@@ -143,7 +145,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     const playInterlude = (it: Interlude) => {
       if (interlude) return;
       interlude = new AbortController();
-      runInterlude(it, { stage, addRewards, signal: interlude.signal })
+      runInterlude(it, { stage, addRewards, skin: theme.skin, signal: interlude.signal })
         .catch((err) => {
           if (!interlude?.signal.aborted) console.error(err);
         })
@@ -246,7 +248,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     root.innerHTML = `
       <section class="screen center">
         ${bar()}
-        <img class="sammy-big hop-loop" src="${SAMMY_URL}" alt="Sammy" />
+        <img class="sammy-big hop-loop" src="${sammy('happy')}" alt="Sammy" />
         <h2>Voff! Sammy har hittat något!</h2>
         <p>Lyft telefonen och titta efter Sammy.</p>
         <button class="big" data-act="show">Visa Sammy</button>
@@ -287,7 +289,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
       try {
         ar = await startAr({
           overlay,
-          sammyUrl: SAMMY_URL,
+          sammyUrl: sammy('sit'),
           onPhase: (phase) => {
             hintEl.textContent = phase === 'placed' ? '' : AR_HINT;
             if (phase === 'placed' && !cardEl.hasChildNodes()) mountCard(cardEl, challenge, () => ar?.hop());
@@ -323,7 +325,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     root.innerHTML = `
       <section class="screen center">
         ${bar()}
-        <img class="sammy-big" id="flat-sammy" src="${SAMMY_URL}" alt="Sammy" />
+        <img class="sammy-big" id="flat-sammy" src="${sammy('sit')}" alt="Sammy" />
         <div id="flat-card"></div>
       </section>`;
     const img = root.querySelector<HTMLElement>('#flat-sammy')!;
@@ -381,7 +383,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
         const img = el.querySelector<HTMLImageElement>('#hint-photo')!;
         img.src = hintUrl;
         img.hidden = false;
-        void say('Titta på bilden! Där någonstans är den!');
+        void say(HINT_PHOTO_LINE);
       } else if (act === 'found') {
         busy = true;
         hop();
@@ -430,7 +432,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
     root.innerHTML = `
       <section class="screen center found">
         <div class="confetti" aria-hidden="true">${confetti}</div>
-        <img class="sammy-big hop-loop" src="${SAMMY_URL}" alt="Sammy" />
+        <img class="sammy-big hop-loop" src="${sammy('happy')}" alt="Sammy" />
         <h1>Hittad! ${treasure.icon}</h1>
         <p class="big-text">${basket()}</p>
         <label class="big">📷 Ta ett foto

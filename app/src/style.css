@@ -359,7 +359,7 @@ p { margin: 0; }
 .anim-shake { animation: tremble 0.15s linear infinite; }
 .anim-spin { animation: spin 0.8s ease-in-out 1; }
 .anim-hide { animation: cower 0.25s linear infinite; }
-.anim-sleep { animation: sleep 2.2s ease-in-out infinite; }
+.anim-sleep { animation: breathe 2.4s ease-in-out infinite; }
 .anim-enter-right { animation: enter-right 0.7s ease-out 1 both; }
 .anim-enter-left { animation: enter-left 0.7s ease-out 1 both; }
 .anim-exit-right { animation: enter-right 0.7s ease-in 1 reverse both; }
@@ -429,4 +429,7 @@ p { margin: 0; }
   height: 100%;
   background: var(--gold);
   transition: width 0.08s linear;
+}
+@keyframes breathe {
+  50% { transform: scale(1.03, 0.97); }
 }

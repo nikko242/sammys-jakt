@@ -78,6 +78,45 @@ export const INTERLUDES: Interlude[] = [
       { kind: 'say', who: 'sammy', text: 'Puh! Kom, vi går vidare.' },
     ],
   },
+  {
+    id: 'sammy-svansen',
+    characters: ['sammy'],
+    steps: [
+      { kind: 'say', who: 'sammy', text: 'Vad är det där som följer efter mig?!', anim: 'hide' },
+      { kind: 'anim', who: 'sammy', anim: 'spin', ms: 800 },
+      { kind: 'anim', who: 'sammy', anim: 'spin', ms: 800 },
+      { kind: 'say', who: 'sammy', text: 'Hihi, det var ju min egen svans! Kan du snurra tre varv som jag?', anim: 'jump' },
+      { kind: 'interact', action: 'tap', target: 'sammy', prompt: 'Snurra tre varv och tryck sedan på Sammy!' },
+      { kind: 'say', who: 'sammy', text: 'Snurrigt! Nu vet jag åt vilket håll vi ska. Kom!', anim: 'idle' },
+    ],
+  },
+  {
+    id: 'ville-kurragomma',
+    characters: ['sammy', 'ville'],
+    steps: [
+      { kind: 'enter', who: 'ville', from: 'right' },
+      { kind: 'say', who: 'ville', text: 'Hej hej! Ska vi leka kurragömma? Blunda och räkna till fem!', anim: 'jump' },
+      { kind: 'exit', who: 'ville', to: 'right' },
+      { kind: 'wait', ms: 1500 },
+      { kind: 'say', who: 'sammy', text: 'Var är Ville? Hjälp mig att ropa på honom!', anim: 'sniff' },
+      { kind: 'interact', action: 'shout', prompt: 'Ropa "Ville, var är du?"' },
+      { kind: 'enter', who: 'ville', from: 'left' },
+      { kind: 'say', who: 'ville', text: 'Här är jag! Du hittade mig! Här får du en pepparkaka.', anim: 'jump' },
+      { kind: 'reward', delta: 1 },
+      { kind: 'say', who: 'sammy', text: 'Voff! Vad bra du är på kurragömma!', anim: 'jump' },
+      { kind: 'exit', who: 'ville', to: 'right' },
+    ],
+  },
+  {
+    id: 'sammy-pinne',
+    characters: ['sammy'],
+    steps: [
+      { kind: 'say', who: 'sammy', text: 'Titta! En jättefin pinne! Kan du också hitta en pinne?', anim: 'jump' },
+      { kind: 'interact', action: 'tap', target: 'sammy', prompt: 'Hitta en pinne och tryck sedan på Sammy!' },
+      { kind: 'say', who: 'sammy', text: 'Wow, vilken fin pinne! Nu är vi pinnkompisar!', anim: 'jump' },
+      { kind: 'anim', who: 'sammy', anim: 'idle' },
+    ],
+  },
 ];
 
 export function interludesFor(themeId: string): Interlude[] {

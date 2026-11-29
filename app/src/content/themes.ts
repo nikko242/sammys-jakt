@@ -1,12 +1,14 @@
 import type { Theme, TreasureInfo, TreasureKind } from '../model';
 import { cap } from '../util';
 
-export const SAMMY_URL = `${import.meta.env.BASE_URL}sammy-placeholder.svg`;
+/** Sägs när barnet ber om ledtrådsfotot vid skatten. */
+export const HINT_PHOTO_LINE = 'Titta på bilden! Där någonstans är den!';
 
 export const THEMES: Theme[] = [
   {
     id: 'jul',
     name: 'Jul',
+    skin: 'jul',
     intro:
       'Voff! Hej, det är jag, Sammy! Tomten tappade {enSkatt} när han åkte förbi i natt. Kan du hjälpa mig att nosa upp den? Kom, vi går och letar!',
     arrive: ['Voff! Här luktar det spännande!', 'Sniff sniff… här är något!', 'Voff voff! Här ska vi stanna!'],

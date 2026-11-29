@@ -1,29 +1,97 @@
-/** Platshållarröst för Sammy tills riktiga inspelningar finns. Löser när repliken är klar. */
-export interface VoiceStyle {
-  pitch: number;
-  rate: number;
+import { CHARACTERS } from './content/characters';
+import type { CharacterId, VoiceStyle } from './model';
+import { voiceKey } from './voice/key';
+
+/**
+ * Sammys (och Villes) röst. Förgenererade ljudfiler (public/voice, se scripts/generate-voices.mjs)
+ * används när de finns, annars telefonens talsyntes.
+ */
+
+const VOICE_DIR = `${import.meta.env.BASE_URL}voice/`;
+let generated = new Set<string>();
+
+void fetch(`${VOICE_DIR}manifest.json`)
+  .then((r) => (r.ok ? r.json() : { keys: [] }))
+  .then((m: { keys: string[] }) => (generated = new Set(m.keys)))
+  .catch(() => undefined);
+
+const audio = new Audio();
+audio.preload = 'auto';
+let finishCurrent: (() => void) | null = null;
+
+export function speak(text: string, who: CharacterId = 'sammy'): Promise<void> {
+  stopSpeaking();
+  const key = voiceKey(who, text);
+  if (generated.has(key)) {
+    return playFile(`${VOICE_DIR}${key}.mp3`).catch(() => speakSynth(text, CHARACTERS[who].voice));
+  }
+  return speakSynth(text, CHARACTERS[who].voice);
 }
 
-export const SAMMY_VOICE: VoiceStyle = { pitch: 1.3, rate: 1.05 };
+export function stopSpeaking(): void {
+  audio.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  finishCurrent?.();
+  finishCurrent = null;
+}
 
-export function speak(text: string, style: VoiceStyle = SAMMY_VOICE): Promise<void> {
+function playFile(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const done = () => {
+      audio.onended = audio.onerror = null;
+      if (finishCurrent === done) finishCurrent = null;
+      resolve();
+    };
+    finishCurrent = done;
+    audio.onended = done;
+    audio.onerror = () => {
+      finishCurrent = null;
+      reject(new Error('Kunde inte spela ' + url));
+    };
+    audio.src = url;
+    audio.play().catch((err) => {
+      finishCurrent = null;
+      reject(err);
+    });
+  });
+}
+
+// Talsyntes som reserv: välj den bästa svenska rösten i telefonen.
+
+let svVoice: SpeechSynthesisVoice | undefined;
+
+function pickVoice(): void {
+  if (!('speechSynthesis' in window)) return;
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith('sv'));
+  svVoice =
+    voices.find((v) => /google/i.test(v.name) && v.localService) ??
+    voices.find((v) => /google/i.test(v.name)) ??
+    voices.find((v) => v.localService) ??
+    voices[0];
+}
+
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.addEventListener('voiceschanged', pickVoice);
+}
+
+function speakSynth(text: string, style: VoiceStyle): Promise<void> {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) return resolve();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'sv-SE';
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('sv'));
-    if (voice) utterance.voice = voice;
+    if (svVoice) utterance.voice = svVoice;
     utterance.pitch = style.pitch;
     utterance.rate = style.rate;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
+    const done = () => {
+      if (finishCurrent === done) finishCurrent = null;
+      resolve();
+    };
+    finishCurrent = done;
+    utterance.onend = done;
+    utterance.onerror = done;
     // Reserv om onend aldrig kommer.
-    setTimeout(resolve, 1500 + text.length * 90);
-    speechSynthesis.cancel();
+    setTimeout(done, 1500 + text.length * 90);
     speechSynthesis.speak(utterance);
   });
-}
-
-export function stopSpeaking(): void {
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
 }

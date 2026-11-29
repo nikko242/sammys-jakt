@@ -1,4 +1,5 @@
-import { SAMMY_URL, TREASURES } from '../content/themes';
+import { characterImage } from '../content/characters';
+import { TREASURES } from '../content/themes';
 import { deleteHunt, loadHunts } from '../storage';
 import { actionOf, esc } from '../util';
 import type { Nav } from './nav';
@@ -23,7 +24,7 @@ export function homeScreen(root: HTMLElement, nav: Nav): void {
 
   root.innerHTML = `
     <section class="screen center">
-      <img class="sammy-big bob" src="${SAMMY_URL}" alt="Sammy" />
+      <img class="sammy-big bob" src="${characterImage('sammy', 'sit')}" alt="Sammy" />
       <h1>Sammys jakt</h1>
       <button class="big" data-act="new">+ Ny jakt</button>
       <h2>Sparade jakter</h2>

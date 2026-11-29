@@ -1,0 +1,13 @@
+{
+  "model": "eleven_multilingual_v2",
+  "characters": {
+    "sammy": {
+      "voiceId": "REPLACE_WITH_VOICE_ID",
+      "settings": { "stability": 0.35, "similarity_boost": 0.75, "style": 0.45, "use_speaker_boost": true, "speed": 1.05 }
+    },
+    "ville": {
+      "voiceId": "REPLACE_WITH_VOICE_ID",
+      "settings": { "stability": 0.3, "similarity_boost": 0.75, "style": 0.6, "use_speaker_boost": true, "speed": 1.1 }
+    }
+  }
+}
