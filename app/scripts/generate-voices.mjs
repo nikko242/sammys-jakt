@@ -26,8 +26,11 @@ const option = (name) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
-const envFile = join(APP, '.env.local');
-if (!process.env.ELEVENLABS_API_KEY && existsSync(envFile)) process.loadEnvFile(envFile);
+// Nyckeln: från miljön, annars första env-fil som finns. ../.env skapas av `elevenlabs onboard`.
+for (const envFile of [join(APP, '.env'), join(APP, '..', '.env'), join(APP, '.env.local')]) {
+  if (process.env.ELEVENLABS_API_KEY) break;
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
 const apiKey = process.env.ELEVENLABS_API_KEY;
 const config = JSON.parse(readFileSync(join(APP, 'voices.json'), 'utf8'));
 
@@ -37,9 +40,24 @@ async function api(path, init = {}) {
     ...init,
     headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', ...init.headers },
   });
-  if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${await res.text()}`);
+  if (res.status === 401) {
+    const shape = apiKey.startsWith('sk_') ? '' : ' (ElevenLabs-nycklar börjar med "sk_")';
+    fail(`ElevenLabs avvisade nyckeln${shape}. Kontrollera ELEVENLABS_API_KEY i app/.env.local.\n${await res.text()}`);
+  }
+  if (!res.ok) fail(`ElevenLabs ${res.status}: ${await res.text()}`);
   return res;
 }
+
+function fail(message) {
+  console.error(message);
+  process.exitCode = 1;
+  throw new Error('avbrutet');
+}
+
+process.on('uncaughtException', (err) => {
+  if (err.message !== 'avbrutet') console.error(err);
+  process.exitCode = 1;
+});
 
 if (flag('list')) {
   const { voices } = await (await api('/voices')).json();
