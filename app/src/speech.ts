@@ -9,10 +9,15 @@ import { voiceKey } from './voice/key';
 
 const VOICE_DIR = `${import.meta.env.BASE_URL}voice/`;
 let generated = new Set<string>();
+/** Uppspelningshastighet per figur (från voices.json), t.ex. 1.2 = ljusare valpröst. */
+let rates: Partial<Record<CharacterId, number>> = {};
 
 void fetch(`${VOICE_DIR}manifest.json`)
   .then((r) => (r.ok ? r.json() : { keys: [] }))
-  .then((m: { keys: string[] }) => (generated = new Set(m.keys)))
+  .then((m: { keys: string[]; rates?: Partial<Record<CharacterId, number>> }) => {
+    generated = new Set(m.keys);
+    rates = m.rates ?? {};
+  })
   .catch(() => undefined);
 
 const audio = new Audio();
@@ -23,7 +28,7 @@ export function speak(text: string, who: CharacterId = 'sammy'): Promise<void> {
   stopSpeaking();
   const key = voiceKey(who, text);
   if (generated.has(key)) {
-    return playFile(`${VOICE_DIR}${key}.mp3`).catch(() => speakSynth(text, CHARACTERS[who].voice));
+    return playFile(`${VOICE_DIR}${key}.mp3`, rates[who] ?? 1).catch(() => speakSynth(text, CHARACTERS[who].voice));
   }
   return speakSynth(text, CHARACTERS[who].voice);
 }
@@ -35,7 +40,7 @@ export function stopSpeaking(): void {
   finishCurrent = null;
 }
 
-function playFile(url: string): Promise<void> {
+function playFile(url: string, rate: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const done = () => {
       audio.onended = audio.onerror = null;
@@ -49,6 +54,10 @@ function playFile(url: string): Promise<void> {
       reject(new Error('Kunde inte spela ' + url));
     };
     audio.src = url;
+    // Snabbare utan att behålla tonhöjden: ljusare röst (som en tecknad figur).
+    audio.preservesPitch = false;
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
     audio.play().catch((err) => {
       finishCurrent = null;
       reject(err);

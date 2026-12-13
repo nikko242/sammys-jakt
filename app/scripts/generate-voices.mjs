@@ -6,6 +6,12 @@
 //   npm run voices                 generera det som saknas
 //   npm run voices -- --only sammy-1a2b3c4d   generera om en enskild replik
 //   npm run voices -- --prune      ta bort filer för repliker som inte längre finns
+//   npm run voices -- --redo sammy gör om alla repliker för en figur (t.ex. efter byte av röst)
+//
+// Med "tags": true i voices.json (modellen eleven_v3) får varje mening en känsloinstruktion,
+// t.ex. [excited] eller [scared], efter animationen i mellanspelet och skiljetecknen.
+// Instruktionerna hörs inte och syns inte i appen. "playbackRate" skrivs till manifestet:
+// appen spelar då figurens repliker snabbare och ljusare (t.ex. 1.2 för en valp).
 //
 // API-nyckeln läses från ELEVENLABS_API_KEY eller från app/.env.local (ligger aldrig i git).
 // Röster och inställningar per figur finns i app/voices.json.
@@ -80,8 +86,12 @@ try {
 
 mkdirSync(OUT, { recursive: true });
 const only = option('only');
-const missing = lines.filter((l) => (only ? l.key === only : !existsSync(join(OUT, `${l.key}.mp3`))));
-const chars = missing.reduce((sum, l) => sum + l.text.length, 0);
+const redo = option('redo');
+const missing = lines.filter((l) =>
+  only ? l.key === only : redo ? l.who === redo : !existsSync(join(OUT, `${l.key}.mp3`)),
+);
+const spoken = (l) => (config.characters[l.who]?.tags ? withTags(l) : l.text);
+const chars = missing.reduce((sum, l) => sum + spoken(l).length, 0);
 
 console.log(`${lines.length} repliker, ${missing.length} att generera (${chars} tecken).`);
 
@@ -96,7 +106,7 @@ if (flag('prune')) {
 }
 
 if (flag('dry-run')) {
-  for (const l of missing) console.log(`  ${l.key}  ${l.text}`);
+  for (const l of missing) console.log(`  ${l.key}  ${spoken(l)}`);
   process.exit(0);
 }
 
@@ -104,7 +114,7 @@ for (const [i, line] of missing.entries()) {
   const voice = config.characters[line.who];
   if (!voice?.voiceId) throw new Error(`Ingen röst för "${line.who}" i voices.json.`);
   const body = {
-    text: line.text,
+    text: spoken(line),
     model_id: voice.model ?? config.model,
     voice_settings: voice.settings,
   };
@@ -117,10 +127,56 @@ for (const [i, line] of missing.entries()) {
     headers: { Accept: 'audio/mpeg' },
   });
   writeFileSync(join(OUT, `${line.key}.mp3`), Buffer.from(await res.arrayBuffer()));
-  console.log(`[${i + 1}/${missing.length}] ${line.key}  ${line.text}`);
+  console.log(`[${i + 1}/${missing.length}] ${line.key}  ${body.text}`);
 }
 
 // Manifestet talar om för appen vilka repliker som finns som fil.
 const available = lines.filter((l) => existsSync(join(OUT, `${l.key}.mp3`))).map((l) => l.key);
-writeFileSync(join(OUT, 'manifest.json'), JSON.stringify({ keys: available }, null, 1) + '\n');
+const rates = Object.fromEntries(
+  Object.entries(config.characters)
+    .filter(([, v]) => v.playbackRate && v.playbackRate !== 1)
+    .map(([who, v]) => [who, v.playbackRate]),
+);
+writeFileSync(join(OUT, 'manifest.json'), JSON.stringify({ rates, keys: available }, null, 1) + '\n');
 console.log(`manifest.json: ${available.length} av ${lines.length} repliker har ljudfil.`);
+
+/** Känsla per animation i mellanspelen. */
+function moodTag(mood) {
+  switch (mood) {
+    case 'jump':
+    case 'run':
+    case 'spin':
+      return 'excited';
+    case 'hide':
+    case 'shake':
+      return 'scared';
+    case 'sniff':
+      return 'curious';
+    case 'sleep':
+      return 'sleepy';
+    default:
+      return undefined;
+  }
+}
+
+/** Lägger en känsloinstruktion (eleven_v3) före meningar, bara när känslan byts (sparar tecken). */
+function withTags(line) {
+  const sentences = line.text.split(/(?<=[!?.…])\s+/);
+  const mood = moodTag(line.mood);
+  let current;
+  return sentences
+    .map((s, i) => {
+      let tag;
+      if (/\b(hihi|haha|hoho)\b/i.test(s)) tag = 'giggles';
+      else if (/gä+sp|trött|sömnig/i.test(s)) tag = 'sleepy';
+      else if (/\baj aj\b|hjälp!/i.test(s)) tag = 'scared';
+      else if (i === 0 && mood) tag = mood;
+      else if (mood === 'scared' || mood === 'sleepy') tag = mood;
+      else if (s.endsWith('?')) tag = 'curious';
+      else if (s.endsWith('!')) tag = 'excited';
+      if (!tag || tag === current) return s;
+      current = tag;
+      return `[${tag}] ${s}`;
+    })
+    .join(' ');
+}
