@@ -1,5 +1,6 @@
 import { playSound, SOUND_MS } from '../audio';
-import { ANIM_POSE, CHARACTERS, characterImage } from '../content/characters';
+import { RigView } from '../characters/rigView';
+import { ANIM_POSE, CHARACTERS, characterImage, characterRig } from '../content/characters';
 import type { ActorAnim, CharacterId, InteractAction, Interlude, InterludeStep } from '../model';
 import { speak, stopSpeaking } from '../speech';
 import { vibrate } from '../util';
@@ -35,15 +36,39 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
     </div>`;
   stage.hidden = false;
 
-  const actor = (who: CharacterId) => stage.querySelector<HTMLImageElement>(`[data-who="${who}"]`)!;
+  const actor = (who: CharacterId) => stage.querySelector<HTMLElement>(`[data-who="${who}"]`)!;
   const bubble = stage.querySelector<HTMLElement>('.bubble')!;
+
+  // Figurer med rigg ritas i en canvas och rör sig själva; övriga är bilder med CSS-animationer.
+  const views = new Map<CharacterId, RigView>();
+  for (const id of interlude.characters) {
+    const rig = characterRig(id);
+    if (!rig) continue;
+    const img = actor(id);
+    const view = new RigView(characterImage(id, 'sit', ctx.skin), rig, CHARACTERS[id].name);
+    view.canvas.className = 'actor rigged';
+    view.canvas.dataset.who = id;
+    view.canvas.hidden = img.hidden;
+    img.replaceWith(view.canvas);
+    views.set(id, view);
+  }
   // Förladda poserna så att bildbytena inte blinkar.
   for (const id of interlude.characters) {
+    if (views.has(id)) continue;
     for (const pose of new Set(Object.values(ANIM_POSE))) new Image().src = characterImage(id, pose, ctx.skin);
   }
   /** Byt animation, och bild när animationen har en egen pose (enter/exit behåller bilden). */
   const setAnim = (who: CharacterId, anim: ActorAnim | string) => {
     const el = actor(who);
+    const view = views.get(who);
+    if (view) {
+      // In och ut sköts av CSS, resten av riggen.
+      const move = anim.startsWith('enter-') || anim.startsWith('exit-');
+      el.className = move ? `actor rigged anim-${anim}` : 'actor rigged';
+      if (!move) view.play(anim as ActorAnim);
+      return;
+    }
+    if (!(el instanceof HTMLImageElement)) return;
     el.className = `actor anim-${anim}`;
     const pose = ANIM_POSE[anim as ActorAnim];
     if (pose) {
@@ -168,6 +193,7 @@ export async function runInterlude(interlude: Interlude, ctx: InterludeContext):
     }
   } finally {
     signal.removeEventListener('abort', onAbort);
+    for (const view of views.values()) view.dispose();
     stage.hidden = true;
     stage.innerHTML = '';
   }

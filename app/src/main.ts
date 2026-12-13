@@ -1,6 +1,7 @@
 import './style.css';
 import { createScreen } from './screens/create';
 import { homeScreen } from './screens/home';
+import { labScreen } from './screens/lab';
 import type { Cleanup, Nav } from './screens/nav';
 import { playScreen } from './screens/play';
 
@@ -29,4 +30,6 @@ const nav: Nav = {
   play: (hunt) => show(() => playScreen(root, overlay, nav, hunt)),
 };
 
-nav.home();
+// ?lab visar en verkstad för Sammys animationer.
+if (new URLSearchParams(location.search).has('lab')) show(() => labScreen(root));
+else nav.home();

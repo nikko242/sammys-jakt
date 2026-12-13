@@ -2,7 +2,7 @@ import { isArSupported, startAr, type ArHandle } from '../ar/arSession';
 import { bark, sniff, unlockAudio } from '../audio';
 import { getChallenge, WRONG_ANSWER } from '../content/challenges';
 import { interludesFor } from '../content/interludes';
-import { characterImage, type Pose } from '../content/characters';
+import { characterImage, characterRig, type Pose } from '../content/characters';
 import { fillText, getTheme, HINT_PHOTO_LINE, TREASURES } from '../content/themes';
 import { bearingDeg, distanceM, subscribeGps, subscribeHeading } from '../geo';
 import { runInterlude } from '../interludes/runner';
@@ -290,6 +290,7 @@ export function playScreen(root: HTMLElement, overlay: HTMLElement, nav: Nav, hu
         ar = await startAr({
           overlay,
           sammyUrl: sammy('sit'),
+          sammyRig: characterRig('sammy', 'sit'),
           onPhase: (phase) => {
             hintEl.textContent = phase === 'placed' ? '' : AR_HINT;
             if (phase === 'placed' && !cardEl.hasChildNodes()) mountCard(cardEl, challenge, () => ar?.hop());

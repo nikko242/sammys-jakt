@@ -2,8 +2,10 @@
 // till lätta WebP-bilder för appen, plus en julvariant med tomteluva.
 //
 //   npm run art   → public/characters/<figur>/<pose>.webp och <pose>-jul.webp
+//                   plus <pose>[-jul].json: var källbilden hamnar i den färdiga bilden,
+//                   så att riggen (src/characters/rigs.ts) kan ange punkter i källbildens pixlar.
 
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -57,6 +59,7 @@ for (const character of readdirSync(ART)) {
   mkdirSync(join(OUT, character), { recursive: true });
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.png'))) {
     const pose = parse(file).name;
+    const src = await sharp(join(dir, file)).metadata();
     const padded = await sharp(join(dir, file))
       .extend({ top: PAD_TOP, background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
@@ -68,8 +71,20 @@ for (const character of readdirSync(ART)) {
 
     for (const [suffix, buffer] of Object.entries(variants)) {
       const out = join(OUT, character, `${pose}${suffix}.webp`);
-      const info = await sharp(buffer)
+      const trimmed = await sharp(buffer)
         .trim({ threshold: 1 }) // ta bort tom kant men behåll proportionerna
+        .toBuffer({ resolveWithObject: true });
+      // Källbildens rektangel i den färdiga bilden, i andelar (0–1) av bredd och höjd.
+      const { width: tw, height: th, trimOffsetLeft = 0, trimOffsetTop = 0 } = trimmed.info;
+      const meta = {
+        source: { width: src.width, height: src.height },
+        x: trimOffsetLeft / tw,
+        y: (trimOffsetTop + PAD_TOP) / th,
+        w: src.width / tw,
+        h: src.height / th,
+      };
+      writeFileSync(join(OUT, character, `${pose}${suffix}.json`), JSON.stringify(meta, null, 2) + '\n');
+      const info = await sharp(trimmed.data)
         .resize({ height: HEIGHT, withoutEnlargement: true })
         .webp({ quality: 86, alphaQuality: 90, effort: 6 })
         .toFile(out);

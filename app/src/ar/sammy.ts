@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SpriteRig } from '../characters/spriteRig';
+import type { ActorAnim } from '../model';
 
 const APPEAR_S = 0.45;
 const RUN_IN_S = 0.9;
@@ -7,12 +9,13 @@ const HOP_HEIGHT_M = 0.25;
 
 /**
  * Sammy som "pappfigur" (billboard): en plan bild som står på marken
- * och alltid vrider sig mot kameran runt Y-axeln.
+ * och alltid vrider sig mot kameran runt Y-axeln. Med en rigg rör han sig
+ * (huvud, öron, svans, blinkningar) enligt den animation som spelas.
  */
 export class Sammy {
   readonly object = new THREE.Group();
   private readonly body = new THREE.Group();
-  private readonly sprite: THREE.Mesh;
+  private readonly rig: SpriteRig;
   private readonly shadow: THREE.Mesh;
   /** Där Sammy ska stå. Positionen glider dit (t.ex. när golvet justeras). */
   private readonly target = new THREE.Vector3();
@@ -21,22 +24,16 @@ export class Sammy {
   private appearT = 0;
   private hopT = -1;
   private time = 0;
+  /** Animationen som gäller när ett hopp är klart. */
+  private baseAnim: ActorAnim = 'idle';
 
-  static async create(imageUrl: string, heightM = 0.55): Promise<Sammy> {
-    const texture = await new THREE.TextureLoader().loadAsync(imageUrl);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const img = texture.image as HTMLImageElement;
-    return new Sammy(texture, heightM, img.width / img.height);
+  static async create(imageUrl: string, rigKey?: string, heightM = 0.55): Promise<Sammy> {
+    return new Sammy(await SpriteRig.load(imageUrl, rigKey, heightM), heightM);
   }
 
-  private constructor(texture: THREE.Texture, heightM: number, aspect: number) {
-    const geometry = new THREE.PlaneGeometry(heightM * aspect, heightM);
-    geometry.translate(0, heightM / 2, 0); // fötterna i origo
-    this.sprite = new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide }),
-    );
-    this.body.add(this.sprite);
+  private constructor(rig: SpriteRig, heightM: number) {
+    this.rig = rig;
+    this.body.add(rig.mesh);
 
     this.shadow = new THREE.Mesh(
       new THREE.CircleGeometry(heightM * 0.35, 32).rotateX(-Math.PI / 2),
@@ -80,11 +77,19 @@ export class Sammy {
   }
 
   hop(): void {
-    if (this.hopT < 0) this.hopT = 0;
+    if (this.hopT >= 0) return;
+    this.hopT = 0;
+    this.rig.play('jump');
+  }
+
+  /** Spela en animation (t.ex. 'sniff' eller 'sleep') tills nästa byte. */
+  play(anim: ActorAnim): void {
+    this.baseAnim = anim;
+    if (this.hopT < 0) this.rig.play(anim);
   }
 
   isHitBy(raycaster: THREE.Raycaster): boolean {
-    return this.placed && raycaster.intersectObject(this.sprite).length > 0;
+    return this.placed && raycaster.intersectObject(this.rig.mesh).length > 0;
   }
 
   update(dt: number, cameraPosition: THREE.Vector3): void {
@@ -124,12 +129,14 @@ export class Sammy {
       const p = this.hopT / HOP_S;
       if (p >= 1) {
         this.hopT = -1;
+        this.rig.play(this.baseAnim);
       } else {
         y += 4 * HOP_HEIGHT_M * p * (1 - p);
       }
     }
     this.body.position.y = y;
-    this.shadow.scale.multiplyScalar(1 - 0.5 * Math.min(1, y / HOP_HEIGHT_M));
+    this.rig.update(dt);
+    this.shadow.scale.multiplyScalar(1 - 0.5 * Math.min(1, (y + this.rig.lift) / HOP_HEIGHT_M));
   }
 }
 

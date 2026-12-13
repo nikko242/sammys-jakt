@@ -1,3 +1,4 @@
+import { RIGS } from '../characters/rigs';
 import type { ActorAnim, CharacterId, SoundId, VoiceStyle } from '../model';
 
 export type Pose = 'sit' | 'happy' | 'sniff' | 'scared' | 'sleep';
@@ -12,6 +13,8 @@ export interface Character {
   image: (pose: Pose, skin?: string) => string;
   /** Har figuren en egen bild för posen? Annars visas en annan bild och animationen får visa känslan. */
   hasPose: (pose: Pose) => boolean;
+  /** Rigg (src/characters/rigs.ts) för bilden av posen, om den kan animeras. */
+  rig?: (pose: Pose) => string | undefined;
 }
 
 const base = import.meta.env.BASE_URL;
@@ -36,6 +39,11 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       return `${base}characters/sammy/${SAMMY_ART.has(pose) ? pose : 'sit'}${s}.webp`;
     },
     hasPose: (pose) => SAMMY_ART.size === 0 || SAMMY_ART.has(pose),
+    rig: (pose) => {
+      if (SAMMY_ART.size === 0) return undefined;
+      const art = SAMMY_ART.has(pose) ? pose : 'sit';
+      return RIGS[`sammy/${art}`] ? `sammy/${art}` : undefined;
+    },
   },
   ville: {
     id: 'ville',
@@ -47,6 +55,11 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     hasPose: (pose) => pose === 'sit',
   },
 };
+
+/** Riggen för figurens bild, eller undefined om bilden inte kan animeras. */
+export function characterRig(id: CharacterId, pose: Pose = 'sit'): string | undefined {
+  return CHARACTERS[id].rig?.(pose);
+}
 
 export function characterImage(id: CharacterId, pose: Pose = 'sit', skin?: string): string {
   return CHARACTERS[id].image(pose, skin);

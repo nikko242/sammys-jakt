@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ActorAnim } from '../model';
 import { Sammy } from './sammy';
 
 export type ArPhase = 'searching' | 'placed';
@@ -17,6 +18,8 @@ export interface ArOptions {
   /** Rot för DOM-overlayn under AR-sessionen. */
   overlay: HTMLElement;
   sammyUrl: string;
+  /** Rigg för bilden (src/characters/rigs.ts), så att Sammy rör sig. */
+  sammyRig?: string;
   onPhase: (phase: ArPhase) => void;
   onSammyTap?: () => void;
   onEnd: () => void;
@@ -25,6 +28,7 @@ export interface ArOptions {
 export interface ArHandle {
   end: () => void;
   hop: () => void;
+  play: (anim: ActorAnim) => void;
 }
 
 export async function isArSupported(): Promise<boolean> {
@@ -40,7 +44,7 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   const xr = navigator.xr;
   if (!xr) throw new Error('WebXR saknas i den här webbläsaren.');
 
-  const sammyPromise = Sammy.create(opts.sammyUrl);
+  const sammyPromise = Sammy.create(opts.sammyUrl, opts.sammyRig);
   const session = await xr.requestSession('immersive-ar', {
     requiredFeatures: ['hit-test'],
     optionalFeatures: ['dom-overlay', 'local-floor'],
@@ -155,5 +159,6 @@ export async function startAr(opts: ArOptions): Promise<ArHandle> {
   return {
     end: () => void session.end().catch(() => undefined),
     hop: () => sammy.hop(),
+    play: (anim) => sammy.play(anim),
   };
 }

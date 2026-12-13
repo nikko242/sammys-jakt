@@ -437,3 +437,14 @@ p { margin: 0; }
 /* Saknas en egen bild för posen visar animationen känslan i stället */
 .actor.fallback-pose.anim-sleep { animation: sleep 2.2s ease-in-out infinite; }
 .actor.fallback-pose.anim-jump { animation: hop 0.5s ease-out infinite; }
+
+/* ?lab: verkstad för animationer */
+.lab { display: flex; flex-direction: column; height: 100dvh; }
+.lab-stage {
+  flex: 1;
+  min-height: 0;
+  background: linear-gradient(#cfe3ef 0%, #eef4f6 62%, #f8fbfb 62%, #e3ebe8 100%);
+}
+.lab-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; }
+.lab-controls .pill.on { outline: 3px solid var(--gold); }
+.lab-controls label { display: inline-flex; gap: 6px; align-items: center; }
